@@ -1,0 +1,301 @@
+/*
+Copyright 2026 Setka Matrix
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+*/
+
+/**
+ * Setka call chrome UX:
+ * - Call above chat so both stay visible and usable
+ * - Chat open by default when entering a call
+ * - Header chat button collapses chat → call gets more vertical space
+ * - Member list opens as a modal (does not replace chat)
+ */
+
+html[data-setka-client="true"] {
+    --setka-call-bg: rgb(22 14 48);
+    --setka-call-radius: var(--setka-panel-bubble-radius, 20px);
+    --setka-call-chat-min: 220px;
+    --setka-call-chat-ideal: 38vh;
+}
+
+/* ── Stacked layout: call on top, room chat below ── */
+html[data-setka-client="true"] .mx_RoomView_setkaCall .mx_MainSplit,
+html[data-setka-client="true"] .mx_RoomView.mx_RoomView_immersive.mx_RoomView_setkaCall .mx_MainSplit {
+    flex-direction: column !important;
+    align-items: stretch;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    gap: 0;
+}
+
+html[data-setka-client="true"] .mx_RoomView_setkaCall .mx_MainSplit > .mx_RoomView_body.mx_MainSplit_call {
+    /* The room header is inside this body, above CallView. Let the call take the
+       remaining height instead of assigning 62% plus a separately-sized chat. */
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    width: 100% !important;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+/* Chat tray — full width beneath the call, with a bounded default height */
+html[data-setka-client="true"] .mx_RoomView_setkaCall .mx_MainSplit > .mx_RightPanel_ResizeWrapper {
+    /* Keep the resizable panel height owned by re-resizable (inline style). */
+    flex: 0 1 auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    min-height: min(180px, 28vh) !important;
+    align-self: stretch;
+    max-height: 45vh !important;
+    box-sizing: border-box;
+    margin: 0;
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+html[data-setka-client="true"] .mx_RoomView_setkaCall .mx_MainSplit .mx_ResizeHandle--horizontal {
+    display: none;
+}
+
+html[data-setka-client="true"] .mx_RoomView_setkaCall .mx_MainSplit .mx_ResizeHandle--vertical {
+    display: block;
+    flex: 0 0 8px;
+    width: 100%;
+    height: 8px;
+    cursor: row-resize;
+    touch-action: none;
+    z-index: 2;
+}
+
+/* Keep the call split stacked even when the generic split has a legacy orientation class. */
+html[data-setka-client="true"] .mx_RoomView_setkaCall .mx_MainSplit.mx_MainSplit_vertical {
+    flex-direction: column !important;
+}
+
+/* ── Call stage ── */
+html[data-setka-client="true"] .mx_MainSplit_call .mx_CallView,
+html[data-setka-client="true"] .mx_RoomView_setkaCall .mx_CallView {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
+    margin: var(--cpd-space-2x) var(--cpd-space-2x) var(--cpd-space-2x) var(--cpd-space-3x);
+    border-radius: var(--setka-call-radius);
+    border: 1px solid rgb(255 255 255 / 10%);
+    background: var(--setka-call-bg) !important;
+    box-shadow: var(--setka-panel-bubble-shadow);
+    overflow: hidden;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+/* Fullscreen call when chat is collapsed (no right panel) */
+html[data-setka-client="true"]
+    .mx_RoomView_setkaCall
+    .mx_MainSplit:not(:has(.mx_RightPanel_ResizeWrapper))
+    .mx_CallView {
+    margin: var(--cpd-space-2x) var(--cpd-space-3x);
+}
+
+html[data-setka-client="true"] .mx_MainSplit_call .mx_CallView .mx_AppTile,
+html[data-setka-client="true"] .mx_MainSplit_call .mx_CallView .mx_AppTile_mini,
+html[data-setka-client="true"] .mx_RoomView_setkaCall .mx_CallView .mx_AppTile,
+html[data-setka-client="true"] .mx_RoomView_setkaCall .mx_AppTile,
+html[data-setka-client="true"] .mx_RoomView_setkaCall .mx_AppTileFullWidth {
+    border: none !important;
+    background: var(--setka-call-bg) !important;
+    border-radius: inherit;
+    height: 100%;
+    overflow: hidden;
+}
+
+html[data-setka-client="true"] .mx_MainSplit_call .mx_AppTileBody--large,
+html[data-setka-client="true"] .mx_MainSplit_call .mx_AppTileBody--call,
+html[data-setka-client="true"] .mx_RoomView_setkaCall .mx_CallView .mx_AppTileBody--large,
+html[data-setka-client="true"] .mx_RoomView_setkaCall .mx_CallView .mx_AppTileBody--call {
+    background: var(--setka-call-bg) !important;
+    border-radius: inherit;
+    overflow: hidden;
+}
+
+html[data-setka-client="true"] .mx_MainSplit_call .mx_AppTileBody iframe,
+html[data-setka-client="true"] .mx_RoomView_setkaCall .mx_CallView .mx_AppTileBody iframe,
+html[data-setka-client="true"] .mx_CallView iframe {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: none;
+    border-radius: inherit;
+    background: var(--setka-call-bg) !important;
+}
+
+/* ── Chat panel during call ── */
+html[data-setka-client="true"] .mx_RoomView_setkaCall .mx_RightPanel {
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    margin: 0 var(--cpd-space-3x) var(--cpd-space-2x);
+    border-radius: var(--setka-call-radius);
+    border: var(--setka-panel-bubble-border);
+    background: var(--setka-panel-bubble-bg) !important;
+    box-shadow: var(--setka-panel-bubble-shadow);
+    /* A solid panel avoids expensive backdrop repaints while messages scroll. */
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    overflow: hidden;
+}
+
+html[data-setka-client="true"] .mx_RoomView_setkaCall .mx_RightPanel .mx_BaseCard,
+html[data-setka-client="true"] .mx_RoomView_setkaCall .mx_RightPanel .mx_TimelineCard,
+html[data-setka-client="true"] .mx_RoomView_setkaCall .mx_RightPanel .mx_ThreadPanel {
+    background: transparent !important;
+    height: 100%;
+    min-height: 0;
+}
+
+html[data-setka-client="true"] .mx_RoomView_setkaCall .mx_TimelineCard_timeline {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+html[data-setka-client="true"] .mx_RoomView_setkaCall .mx_RightPanel .mx_MessageComposer,
+html[data-setka-client="true"] .mx_RoomView_setkaCall .mx_RightPanel .mx_MessageComposer_wrapper {
+    background: transparent !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+
+/* Header stays usable during call */
+html[data-setka-client="true"] .mx_RoomView_setkaCall .mx_RoomHeader {
+    flex: 0 0 auto;
+}
+
+/* Apps drawer if present alongside call */
+html[data-setka-client="true"] .mx_RoomView_setkaCall .mx_AppsDrawer {
+    margin: var(--cpd-space-2x) var(--cpd-space-3x) 0;
+    border-radius: var(--setka-call-radius);
+    border: var(--setka-panel-bubble-border);
+    background: var(--setka-panel-bubble-bg);
+    box-shadow: var(--setka-surface-shadow);
+    overflow: hidden;
+}
+
+html[data-setka-client="true"] .mx_RoomView_setkaCall .mx_AppsContainer .mx_AppTile {
+    border-color: rgb(255 255 255 / 10%) !important;
+    background: transparent !important;
+}
+
+/* PiP / persisted call tile */
+html[data-setka-client="true"] #mx_PersistedElement_container .mx_AppTile,
+html[data-setka-client="true"] #mx_PersistedElement_container .mx_CallView,
+html[data-setka-client="true"] .mx_PictureInPictureDragger .mx_AppTile,
+html[data-setka-client="true"] .mx_PictureInPictureDragger .mx_CallView {
+    border-radius: 18px;
+    overflow: hidden;
+    border: 1px solid rgb(255 255 255 / 10%);
+    box-shadow: var(--setka-panel-bubble-shadow);
+    background: var(--setka-call-bg) !important;
+}
+
+html[data-setka-client="true"] .mx_PictureInPictureDragger .mx_AppTile_pip,
+html[data-setka-client="true"] .mx_PictureInPictureDragger .mx_AppTileBody--mini {
+    border-radius: inherit;
+    background: var(--setka-call-bg) !important;
+    overflow: hidden;
+}
+
+html[data-setka-client="true"] .mx_PictureInPictureDragger .mx_AppTileBody--mini iframe {
+    border-radius: inherit;
+}
+
+/* Widget tiles in apps drawer */
+html[data-setka-client="true"] .mx_AppsDrawer .mx_AppTile,
+html[data-setka-client="true"] .mx_AppsContainer .mx_AppTile,
+html[data-setka-client="true"] .mx_AppTileFullWidth {
+    border: var(--setka-panel-bubble-border) !important;
+    border-radius: 16px !important;
+    background: var(--setka-panel-bubble-bg) !important;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    overflow: hidden;
+}
+
+html[data-setka-client="true"] .mx_AppsDrawer .mx_AppTile .mx_AppTileBody--large,
+html[data-setka-client="true"] .mx_AppTileFullWidth .mx_AppTileBody--large {
+    background: rgb(12 8 28 / 30%) !important;
+}
+
+/* Member list modal during call */
+.mx_SetkaCallMemberListDialog_wrapper .mx_Dialog {
+    width: min(420px, 92vw);
+    max-height: min(72vh, 640px);
+    padding: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.mx_SetkaCallMemberListDialog.mx_BaseDialog {
+    padding: 0 !important;
+}
+
+.mx_SetkaCallMemberListDialog_body {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: min(60vh, 560px);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.mx_SetkaCallMemberListDialog_body .mx_MemberListView,
+.mx_SetkaCallMemberListDialog_body .mx_BaseCard {
+    height: 100%;
+    max-height: none;
+    border: none;
+    box-shadow: none;
+    background: transparent;
+}
+
+/* Responsive safeguards: preserve both call and chat on compact screens. */
+@media (max-width: 900px) {
+    html[data-setka-client="true"] .mx_RoomView_setkaCall .mx_MainSplit > .mx_RoomView_body.mx_MainSplit_call {
+        flex: 1 1 0 !important;
+        min-height: 0 !important;
+        max-height: none !important;
+    }
+
+    html[data-setka-client="true"] .mx_RoomView_setkaCall .mx_MainSplit > .mx_RightPanel_ResizeWrapper {
+        flex: 0 1 auto !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        min-height: 96px !important;
+        max-height: 42vh !important;
+    }
+
+    html[data-setka-client="true"] .mx_RoomView_setkaCall .mx_RightPanel {
+        margin: 0 var(--cpd-space-2x) var(--cpd-space-2x);
+    }
+
+    html[data-setka-client="true"] .mx_RoomView_setkaCall .mx_CallView {
+        margin: var(--cpd-space-2x);
+    }
+}
+
+@media (max-height: 650px) {
+    html[data-setka-client="true"] .mx_RoomView_setkaCall .mx_MainSplit > .mx_RoomView_body.mx_MainSplit_call {
+        min-height: 0 !important;
+    }
+
+    html[data-setka-client="true"] .mx_RoomView_setkaCall .mx_MainSplit > .mx_RightPanel_ResizeWrapper {
+        min-height: 80px !important;
+        max-height: 38vh !important;
+    }
+}

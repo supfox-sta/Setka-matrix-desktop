@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "setka-bot"
+version = "0.1.10"
+description = "Python SDK for Setka Matrix Bot API (matrix.setka-matrix.ru)"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.10"
+authors = [{ name = "S/Group" }]
+keywords = ["matrix", "setka", "bot", "chatbot"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Communications :: Chat",
+    "Typing :: Typed",
+]
+dependencies = [
+    "aiohttp>=3.9.0",
+]
+
+[project.urls]
+Homepage = "https://matrix.setka-matrix.ru"
+Documentation = "https://github.com/setka-matrix/setka-bot-sdk"
+Repository = "https://github.com/setka-matrix/setka-bot-sdk"
+
+[project.optional-dependencies]
+e2e = ["matrix-nio[e2e]>=0.25.2"]
+dev = ["pytest>=7.0", "pytest-asyncio>=0.21", "build", "twine"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["setka_bot*"]
+
+[tool.setuptools.package-data]
+setka_bot = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

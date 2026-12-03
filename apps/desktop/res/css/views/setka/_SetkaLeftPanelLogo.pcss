@@ -1,0 +1,67 @@
+/*
+Copyright 2026 Setka Matrix
+SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
+*/
+
+.mx_SetkaLeftPanelLogo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--cpd-space-3x) var(--cpd-space-4x) var(--cpd-space-2x);
+}
+
+.mx_SetkaLeftPanelLogo_button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--cpd-space-2x) var(--cpd-space-3x);
+    border: none;
+    border-radius: 14px;
+    background: transparent;
+    cursor: pointer;
+    transition: transform 160ms ease, background 160ms ease, box-shadow 160ms ease;
+}
+
+.mx_SetkaLeftPanelLogo_button:hover {
+    background: var(--cpd-color-bg-subtle-secondary);
+}
+
+.mx_SetkaLeftPanelLogo_button:active {
+    transform: scale(0.97);
+}
+
+.mx_SetkaLeftPanelLogo_image {
+    display: block;
+    height: 28px;
+    width: auto;
+    max-width: 140px;
+    object-fit: contain;
+}
+
+/* Setka glass left panel: visible logo chip */
+html[data-setka-client="true"] .mx_SetkaLeftPanelLogo_button {
+    background: rgb(255 255 255 / 22%);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 12%);
+}
+
+html[data-setka-client="true"][data-setka-theme-tone="light"] .mx_SetkaLeftPanelLogo_button {
+    background: rgb(124 92 255 / 14%);
+    box-shadow: inset 0 0 0 1px rgb(124 92 255 / 16%);
+}
+
+html[data-setka-client="true"] .mx_SetkaLeftPanelLogo_button:hover {
+    background: rgb(255 255 255 / 28%);
+}
+
+html[data-setka-client="true"] .mx_SetkaLeftPanelLogo_button:active,
+html[data-setka-client="true"] .mx_SetkaLeftPanelLogo_button:focus-visible {
+    background: rgb(220 38 38 / 88%);
+    box-shadow:
+        inset 0 0 0 1px rgb(255 255 255 / 18%),
+        0 4px 14px rgb(220 38 38 / 28%);
+}
+
+html[data-setka-client="true"] .mx_SetkaLeftPanelLogo_button:active .mx_SetkaLeftPanelLogo_image,
+html[data-setka-client="true"] .mx_SetkaLeftPanelLogo_button:focus-visible .mx_SetkaLeftPanelLogo_image {
+    filter: brightness(0) invert(1);
+}

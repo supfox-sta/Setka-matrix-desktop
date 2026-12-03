@@ -1,0 +1,24 @@
+[Unit]
+Description=Setka BotCreator (BotFather) bot
+After=network-online.target matrix-synapse.service
+Wants=network-online.target matrix-synapse.service
+
+[Service]
+Type=simple
+User=setka-botcreator
+Group=setka-botcreator
+WorkingDirectory=/opt/setka-botcreator
+# state.json, offset мастера /newbot
+StateDirectory=setka-botcreator
+EnvironmentFile=/etc/setka-botcreator.env
+# Дать Synapse подняться после рестарта
+ExecStartPre=/bin/sleep 5
+ExecStart=/opt/setka-botcreator/venv/bin/python /opt/setka-botcreator/botcreator.py
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+# /opt/setka-botcreator (код + venv) и /var/lib/setka-botcreator (state)
+ReadWritePaths=/opt/setka-botcreator /var/lib/setka-botcreator
+
+[Install]
+WantedBy=multi-user.target

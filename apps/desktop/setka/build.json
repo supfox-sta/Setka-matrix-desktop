@@ -1,0 +1,9 @@
+{
+    "appId": "ru.setka-matrix.desktop",
+    "name": "setka-desktop",
+    "productName": "Setka",
+    "description": "Setka — защищённый мессенджер",
+    "protocols": ["setka", "io.setka.desktop"],
+    "linux.executableName": "setka-desktop",
+    "linux.deb.name": "setka-desktop"
+}

@@ -1,0 +1,14 @@
+[Unit]
+Description=Feniks chat bot (Setka Matrix)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/feniks-bot
+EnvironmentFile=-/etc/feniks-bot.env
+ExecStart=/opt/feniks-bot/venv/bin/python run.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
