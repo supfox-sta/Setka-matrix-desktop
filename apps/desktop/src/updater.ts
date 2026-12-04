@@ -368,10 +368,22 @@ async function launchInstallerAndQuit(installerPath: string): Promise<void> {
 
     if (process.platform === "win32") {
         const exePath = app.getPath("exe");
-        const installCmd = installerPath.toLowerCase().endsWith(".msi")
-            ? `msiexec /i "${installerPath}" /passive`
-            : `"${installerPath}" /S`;
-        spawn("cmd.exe", ["/d", "/s", "/c", `ping 127.0.0.1 -n 2 > nul && ${installCmd} && start "" "${exePath}"`], {
+        const scriptPath = path.join(app.getPath("temp"), "setka-apply-update.ps1");
+        const escapePs = (s: string): string => s.replace(/'/g, "''");
+        const isMsi = installerPath.toLowerCase().endsWith(".msi");
+        const installLine = isMsi
+            ? `Start-Process -FilePath 'msiexec.exe' -ArgumentList '/i','${escapePs(installerPath)}','/passive' -Wait`
+            : `Start-Process -FilePath '${escapePs(installerPath)}' -ArgumentList '/S' -Wait`;
+
+        const psScript = [
+            "Start-Sleep -Seconds 2",
+            installLine,
+            `Start-Process -FilePath '${escapePs(exePath)}'`,
+            `Remove-Item -LiteralPath '${escapePs(scriptPath)}' -Force -ErrorAction SilentlyContinue`,
+        ].join("\r\n");
+
+        await fsp.writeFile(scriptPath, psScript, "utf8");
+        spawn("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", scriptPath], {
             detached: true,
             stdio: "ignore",
             windowsHide: true,
@@ -382,6 +394,7 @@ async function launchInstallerAndQuit(installerPath: string): Promise<void> {
 
     global.appQuitting = true;
     app.quit();
+    setTimeout(() => app.exit(0), 500);
 }
 
 async function fetchManifest(timeoutMs: number): Promise<UpdateManifest> {
