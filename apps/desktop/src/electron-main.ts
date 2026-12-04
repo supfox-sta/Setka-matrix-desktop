@@ -16,6 +16,7 @@ import {
     Menu,
     autoUpdater,
     dialog,
+    nativeTheme,
     type Input,
     type Event,
     session,
@@ -33,6 +34,7 @@ import minimist from "minimist";
 import "./ipc.js";
 import "./seshat.js";
 import "./settings.js";
+import "./settings-window.js";
 import "./badge.js";
 import * as tray from "./tray.js";
 import Store from "./store.js";
@@ -225,6 +227,9 @@ function loadConfig(): Promise<void> {
             // Could not load local config, this is expected in most cases.
         }
 
+        // Setka: always enforce dark theme
+        global.vectorConfig.default_theme = "dark";
+
         // Tweak modules paths as they assume the root is at the same level as webapp, but for `vector://vector/webapp` it is not.
         if (Array.isArray(global.vectorConfig.modules)) {
             global.vectorConfig.modules = global.vectorConfig.modules.map((m) => {
@@ -292,6 +297,10 @@ app.commandLine.appendSwitch("--enable-usermedia-screen-capturing");
 if (!app.commandLine.hasSwitch("enable-features")) {
     app.commandLine.appendSwitch("enable-features", "WebRTCPipeWireCapturer");
 }
+// Setka: cap V8 heap and renderer processes to reduce RAM usage and lag.
+app.commandLine.appendSwitch("js-flags", "--max-old-space-size=512");
+app.commandLine.appendSwitch("process-per-site");
+app.commandLine.appendSwitch("renderer-process-limit", "2");
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
@@ -342,6 +351,7 @@ if (store.get("disableHardwareAcceleration")) {
 
 app.on("ready", async () => {
     console.debug("Reached Electron ready state");
+    nativeTheme.themeSource = "dark";
 
     let asarPath: string;
 
@@ -424,15 +434,23 @@ app.on("ready", async () => {
     // Minimist parses `--no-`-prefixed arguments as booleans with value `false` rather than verbatim.
     if (argv["update"] === false) {
         console.log("Auto update disabled via command line flag");
-    } else if (global.vectorConfig["update_base_url"]) {
-        void updater.start(global.vectorConfig["update_base_url"]);
     } else {
-        console.log("No update_base_url is defined: auto update is disabled");
+        const updateUrl =
+            global.vectorConfig["update_url"] ||
+            global.vectorConfig["update_base_url"] ||
+            updater.DEFAULT_UPDATE_JSON_URL;
+        const willRestartForUpdate = await updater.runStartupUpdater(updateUrl, asarPath);
+        if (willRestartForUpdate) {
+            return;
+        }
     }
 
     // Set up i18n before loading storage as we need translations for dialogs
     global.appLocalization = new AppLocalization({
-        components: [(): void => tray.initApplicationMenu(), (): void => Menu.setApplicationMenu(buildMenuTemplate())],
+        components: [
+            (): void => tray.initApplicationMenu(),
+            (): void => Menu.setApplicationMenu(process.platform === "darwin" ? buildMenuTemplate() : null),
+        ],
         store,
     });
 
@@ -446,14 +464,14 @@ app.on("ready", async () => {
     const preloadScript = path.normalize(`${__dirname}/preload.cjs`);
     global.mainWindow = new BrowserWindow({
         // https://www.electronjs.org/docs/faq#the-font-looks-blurry-what-is-this-and-what-can-i-do
-        backgroundColor: "#fff",
+        backgroundColor: "#0b0d12",
 
         titleBarStyle: process.platform === "darwin" ? "hidden" : "default",
         trafficLightPosition: { x: 9, y: 8 },
 
         icon: global.trayConfig.icon_path,
         show: false,
-        autoHideMenuBar: store.get("autoHideMenuBar"),
+        autoHideMenuBar: true,
 
         x: mainWindowState.x,
         y: mainWindowState.y,
@@ -465,8 +483,15 @@ app.on("ready", async () => {
             //sandbox: true, // We enable sandboxing from app.enableSandbox() above
             contextIsolation: true,
             webgl: true,
+            backgroundThrottling: true,
         },
     });
+
+    if (process.platform !== "darwin") {
+        // Setka: remove menu bar completely so pressing Alt never pops it up.
+        global.mainWindow.setMenuBarVisibility(false);
+        global.mainWindow.removeMenu();
+    }
 
     global.mainWindow.setContentProtection(store.get("enableContentProtection"));
 
@@ -493,6 +518,7 @@ app.on("ready", async () => {
     tray.create(global.trayConfig);
 
     global.mainWindow.once("ready-to-show", () => {
+        updater.closeSplashWindow();
         if (!global.mainWindow) return;
         mainWindowState.manage(global.mainWindow);
 
@@ -574,7 +600,7 @@ app.on("ready", async () => {
     webContentsHandler(global.mainWindow.webContents);
 
     session.defaultSession.setDisplayMediaRequestHandler(
-        (_, callback) => {
+        (request, callback) => {
             if (process.env.XDG_SESSION_TYPE === "wayland") {
                 // On Wayland, calling getSources() opens the xdg-desktop-portal picker.
                 // The user can only select a single source there, so Electron will return an array with exactly one entry.
@@ -589,9 +615,11 @@ app.on("ready", async () => {
                         callback({ video: { id: "", name: "" } }); // The promise does not return if no dummy is passed here as source
                     });
             } else {
-                global.mainWindow?.webContents.send("openDesktopCapturerSourcePicker");
+                global.mainWindow?.webContents.send("openDesktopCapturerSourcePicker", {
+                    audioRequested: request.audioRequested,
+                });
             }
-            setDisplayMediaCallback(callback);
+            setDisplayMediaCallback(callback, request.audioRequested);
         },
         { useSystemPicker: true },
     ); // Use Mac OS 15+ native picker

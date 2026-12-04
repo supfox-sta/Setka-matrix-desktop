@@ -9,12 +9,24 @@ import type { Streams } from "electron";
 
 type DisplayMediaCallback = (streams: Streams) => void;
 
-let displayMediaCallback: DisplayMediaCallback | null;
+export interface PendingDisplayMediaRequest {
+    callback: DisplayMediaCallback;
+    audioRequested: boolean;
+}
+
+let pendingDisplayMediaRequest: PendingDisplayMediaRequest | null = null;
 
 export const getDisplayMediaCallback = (): DisplayMediaCallback | null => {
-    return displayMediaCallback;
+    return pendingDisplayMediaRequest?.callback ?? null;
 };
 
-export const setDisplayMediaCallback = (callback: DisplayMediaCallback | null): void => {
-    displayMediaCallback = callback;
+export const getPendingDisplayMediaRequest = (): PendingDisplayMediaRequest | null => {
+    return pendingDisplayMediaRequest;
+};
+
+export const setDisplayMediaCallback = (
+    callback: DisplayMediaCallback | null,
+    audioRequested = true,
+): void => {
+    pendingDisplayMediaRequest = callback ? { callback, audioRequested } : null;
 };

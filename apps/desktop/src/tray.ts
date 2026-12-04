@@ -14,6 +14,8 @@ import pngToIco from "png-to-ico";
 import path from "node:path";
 
 import { _t } from "./language-helper.js";
+import { openDesktopSettingsWindow } from "./settings-window.js";
+import { checkForUpdatesInBackground } from "./updater.js";
 
 let trayIcon: Tray | null = null;
 
@@ -115,6 +117,18 @@ export function initApplicationMenu(): void {
         {
             label: _t("action|show_hide"),
             click: toggleWin,
+        },
+        {
+            label: "Настройки клиента...",
+            click: (): void => {
+                openDesktopSettingsWindow();
+            },
+        },
+        {
+            label: "Проверить обновления",
+            click: (): void => {
+                void checkForUpdatesInBackground(true);
+            },
         },
         { type: "separator" },
         {

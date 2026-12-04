@@ -1,0 +1,10 @@
+{
+    "version": "1.0.1",
+    "url": "https://setka-matrix.ru/desktop/SMD-1.0.1.exe",
+    "notes": "Исправления и улучшения",
+    "platforms": {
+        "win32-x64": {
+            "url": "https://setka-matrix.ru/desktop/SMD-1.0.1.exe"
+        }
+    }
+}

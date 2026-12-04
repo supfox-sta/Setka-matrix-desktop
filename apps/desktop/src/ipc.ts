@@ -5,12 +5,13 @@ SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only OR LicenseRef-Element-Com
 Please see LICENSE files in the repository root for full details.
 */
 
-import { app, autoUpdater, desktopCapturer, ipcMain, powerSaveBlocker, TouchBar, nativeImage } from "electron";
+import { app, desktopCapturer, ipcMain, powerSaveBlocker, TouchBar, nativeImage } from "electron";
 
 import IpcMainEvent = Electron.IpcMainEvent;
 import { randomArray } from "./utils.js";
-import { getDisplayMediaCallback, setDisplayMediaCallback } from "./displayMediaCallback.js";
+import { getPendingDisplayMediaRequest, setDisplayMediaCallback } from "./displayMediaCallback.js";
 import Store, { clearDataAndRelaunch } from "./store.js";
+import { getUpdateFeedUrl } from "./updater.js";
 
 let focusHandlerAttached = false;
 ipcMain.on("loudNotification", function (): void {
@@ -54,7 +55,7 @@ ipcMain.on("ipcCall", async function (_ev: IpcMainEvent, payload) {
 
     switch (payload.name) {
         case "getUpdateFeedUrl":
-            ret = autoUpdater.getFeedURL();
+            ret = getUpdateFeedUrl();
             break;
         case "setLanguage":
             global.appLocalization.setAppLocale(args[0]);
@@ -142,11 +143,21 @@ ipcMain.on("ipcCall", async function (_ev: IpcMainEvent, payload) {
                 thumbnailURL: source.thumbnail.toDataURL(),
             }));
             break;
-        case "callDisplayMediaCallback":
-            await getDisplayMediaCallback()?.({ video: args[0] });
+        case "callDisplayMediaCallback": {
+            const pending = getPendingDisplayMediaRequest();
+            const source = args[0];
+            const shareAudio = typeof args[1] === "boolean" ? args[1] : true;
+            const hasValidSource = Boolean(source && typeof source === "object" && source.id);
+            const canLoopbackAudio = process.platform === "win32" || process.platform === "darwin";
+            await pending?.callback(
+                hasValidSource && shareAudio && canLoopbackAudio
+                    ? { video: source, audio: "loopback" }
+                    : { video: source },
+            );
             setDisplayMediaCallback(null);
             ret = null;
             break;
+        }
 
         case "clearStorage":
             await clearDataAndRelaunch(global.mainWindow.webContents.session);

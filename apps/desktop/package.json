@@ -3,7 +3,7 @@
     "productName": "Setka Desktop",
     "main": "lib/electron-main.js",
     "exports": "./lib/electron-main.js",
-    "version": "1.0.0",
+    "version": "1.0.2",
     "description": "Setka: the future of secure communication",
     "author": {
         "name": "Setka Matrix",
@@ -107,6 +107,19 @@
     },
     "build": {
         "appId": "im.setka.desktop",
+        "asarUnpack": "**/*.node",
+        "files": [
+            "package.json",
+            {
+                "from": ".hak/hakModules",
+                "to": "node_modules"
+            },
+            "lib/**"
+        ],
+        "extraResources": [
+            "build/icon.*",
+            "webapp.asar"
+        ],
         "protocols": [
             {
                 "name": "SM Desktop Client",
@@ -121,8 +134,9 @@
             "artifactName": "SMD.${ext}"
         },
         "nsis": {
-            "oneClick": false,
-            "allowToChangeInstallationDirectory": true,
+            "oneClick": true,
+            "perMachine": false,
+            "runAfterFinish": true,
             "installerIcon": "build/icons/icon.ico",
             "uninstallerIcon": "build/icons/icon.ico",
             "shortcutName": "SMD"

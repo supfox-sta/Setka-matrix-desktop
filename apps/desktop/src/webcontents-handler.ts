@@ -6,6 +6,7 @@ Please see LICENSE files in the repository root for full details.
 */
 
 import {
+    BrowserWindow,
     clipboard,
     nativeImage,
     Menu,
@@ -31,6 +32,140 @@ import { _t } from "./language-helper.js";
 const MAILTO_PREFIX = "mailto:";
 
 const PERMITTED_URL_SCHEMES: string[] = ["http:", "https:", MAILTO_PREFIX];
+
+const AUTH_HOSTS = new Set(["auth.setka-matrix.ru"]);
+const DESKTOP_PROTOCOLS = new Set(["setka:", "io.setka.desktop:", "element:", "io.element.desktop:"]);
+let authWindow: BrowserWindow | null = null;
+
+function isAuthUrl(target: string): boolean {
+    try {
+        const parsed = new URL(target);
+        return (
+            (parsed.protocol === "https:" || parsed.protocol === "http:") &&
+            AUTH_HOSTS.has(parsed.hostname.toLowerCase())
+        );
+    } catch {
+        return false;
+    }
+}
+
+function hasOAuthParams(parsed: URL): boolean {
+    const hashParams = parsed.hash.startsWith("#") ? new URLSearchParams(parsed.hash.slice(1)) : null;
+    const hasCode = parsed.searchParams.has("code") || Boolean(hashParams?.has("code"));
+    const hasError = parsed.searchParams.has("error") || Boolean(hashParams?.has("error"));
+    const hasState = parsed.searchParams.has("state") || Boolean(hashParams?.has("state"));
+    return (hasCode || hasError) && hasState;
+}
+
+function forwardOAuthCallbackToMain(search: string, hash: string): void {
+    const urlToLoad = new URL("vector://vector/webapp/");
+    urlToLoad.search = search;
+    urlToLoad.hash = hash;
+
+    if (global.mainWindow && !global.mainWindow.isDestroyed()) {
+        void global.mainWindow.loadURL(urlToLoad.href);
+        if (global.mainWindow.isMinimized()) global.mainWindow.restore();
+        global.mainWindow.show();
+        global.mainWindow.focus();
+    }
+
+    if (authWindow && !authWindow.isDestroyed()) {
+        authWindow.close();
+    }
+}
+
+function tryHandleOAuthCallback(target: string): boolean {
+    let parsed: URL;
+    try {
+        parsed = new URL(target);
+    } catch {
+        return false;
+    }
+
+    if (DESKTOP_PROTOCOLS.has(parsed.protocol)) {
+        forwardOAuthCallbackToMain(parsed.search, parsed.hash);
+        return true;
+    }
+
+    const host = parsed.hostname.toLowerCase();
+    const isSetkaWebHost = host === "setka-matrix.ru" || (host.endsWith(".setka-matrix.ru") && !AUTH_HOSTS.has(host));
+    if ((parsed.protocol === "https:" || parsed.protocol === "http:") && isSetkaWebHost && hasOAuthParams(parsed)) {
+        forwardOAuthCallbackToMain(parsed.search, parsed.hash);
+        return true;
+    }
+
+    return false;
+}
+
+function openAuthWindow(targetUrl: string): void {
+    if (authWindow && !authWindow.isDestroyed()) {
+        void authWindow.loadURL(targetUrl);
+        authWindow.show();
+        authWindow.focus();
+        return;
+    }
+
+    authWindow = new BrowserWindow({
+        width: 520,
+        height: 720,
+        minWidth: 400,
+        minHeight: 520,
+        parent: global.mainWindow && !global.mainWindow.isDestroyed() ? global.mainWindow : undefined,
+        autoHideMenuBar: true,
+        backgroundColor: "#0b0d12",
+        title: "Авторизация — Сетка",
+        icon: global.trayConfig?.icon_path,
+        webPreferences: {
+            nodeIntegration: false,
+            contextIsolation: true,
+            sandbox: true,
+        },
+    });
+
+    const { webContents } = authWindow;
+
+    webContents.on("will-redirect", (ev: Event, target: string) => {
+        if (tryHandleOAuthCallback(target)) {
+            ev.preventDefault();
+        }
+    });
+
+    webContents.on("will-navigate", (ev: Event, target: string) => {
+        if (tryHandleOAuthCallback(target)) {
+            ev.preventDefault();
+            return;
+        }
+        try {
+            const parsed = new URL(target);
+            if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+                ev.preventDefault();
+            }
+        } catch {
+            ev.preventDefault();
+        }
+    });
+
+    webContents.setWindowOpenHandler((details) => {
+        if (tryHandleOAuthCallback(details.url)) {
+            return { action: "deny" };
+        }
+        try {
+            const parsed = new URL(details.url);
+            if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+                void authWindow?.loadURL(details.url);
+            }
+        } catch {
+            // ignore invalid URLs
+        }
+        return { action: "deny" };
+    });
+
+    authWindow.on("closed", () => {
+        authWindow = null;
+    });
+
+    void authWindow.loadURL(targetUrl);
+}
 
 function safeOpenURL(target: string): void {
     // openExternal passes the target to open/start/xdg-open,
@@ -292,12 +427,21 @@ export default (webContents: WebContents): void => {
                 },
             };
         }
+        if (isAuthUrl(details.url)) {
+            openAuthWindow(details.url);
+            return { action: "deny" };
+        }
         safeOpenURL(details.url);
         return { action: "deny" };
     });
 
     webContents.on("will-navigate", (ev: Event, target: string): void => {
         if (target.startsWith("vector://")) return;
+        if (isAuthUrl(target)) {
+            ev.preventDefault();
+            openAuthWindow(target);
+            return;
+        }
         return onWindowOrNavigate(ev, target);
     });
 
